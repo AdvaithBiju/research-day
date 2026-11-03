@@ -1,0 +1,8 @@
+# Install torch first for your hardware (see README), then: pip install -r requirements.txt
+ultralytics>=8.4.0
+streamlit
+pyyaml
+pandas
+# Tokenizer for YOLOE text prompts. Ultralytics auto-installs it on first run;
+# listing it here avoids that download happening during a demo.
+clip @ git+https://github.com/ultralytics/CLIP.git
