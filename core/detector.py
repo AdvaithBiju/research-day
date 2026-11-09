@@ -50,7 +50,7 @@ class Detector:
               f"{len(self.class_names)} prompts embedded in {time.time() - t:.1f}s")
 
         # Lowest threshold among modules; each module filters with its own conf.
-        self.min_conf = min(mcfg["conf"] for _, mcfg in modules.values())
+        self.min_conf = min(mcfg.get("min_conf", mcfg["conf"]) for _, mcfg in modules.values())
 
     def __call__(self, frame):
         """Returns (detections_by_module, inference_ms).

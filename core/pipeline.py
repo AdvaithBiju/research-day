@@ -10,6 +10,7 @@ from core.detector import Detector
 from core.logger import Logger
 from core.utils import draw
 from modules import REGISTRY
+from modules.helmet import HEAD_PROMPTS
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -57,24 +58,60 @@ class Pipeline:
     def __init__(self, cfg):
         self.cfg = cfg
         self.modules = build_modules(cfg)
-        self.detector = Detector(cfg["model"], self.modules)
+        # Garbage needs its own high-resolution pass; everything else shares the main one.
+        main = {k: v for k, v in self.modules.items() if k != "garbage"}
+        self.detector = Detector(cfg["model"], main) if main else None
+        if "helmet" in self.modules:
+            self.modules["helmet"][0].head_detector = Detector(
+                {**cfg["model"], "imgsz": 320},
+                {"head": (None, {"prompts": HEAD_PROMPTS, "conf": cfg["modules"]["helmet"].get("head_conf", 0.25)})})
+        self.trash_detector = None
+        self.last_garbage = []
+        self.pass_count = 0
+        if "garbage" in self.modules:
+            g = self.modules["garbage"][1]
+            self.hires_every = max(1, int(g.get("hires_every", 5)))
+            self.trash_detector = Detector({**cfg["model"], "imgsz": g.get("imgsz", 1280)},
+                                           {"garbage": self.modules["garbage"]})
         enc = self.modules.get("encroachment")
         self.polygon = enc[0].polygon if enc else None
         print(f"[pipeline] modules: {list(self.modules)}")
 
-    def _process(self, frame, frame_number):
-        by_module, inf_ms = self.detector(frame)
-        info = {"frame_number": frame_number, "shape": frame.shape}
+    def _log_evidence(self, logger, final=False):
+        """Modules that judge after the fact report using a crop saved earlier."""
+        for mod, _ in self.modules.values():
+            if hasattr(mod, "take_evidence"):
+                for crop, violation, frame_number, t in mod.take_evidence(final):
+                    logger.log(crop, [violation], frame_number, t)
+
+    def _process(self, frame, frame_number, t=0.0):
+        by_module, inf_ms = self.detector(frame) if self.detector else ({}, 0.0)
+        hires = self.trash_detector is not None and self.pass_count % self.hires_every == 0
+        self.pass_count += 1
+        if hires:
+            trash, ms = self.trash_detector(frame)
+            by_module.update(trash)
+            inf_ms += ms
+        info = {"frame_number": frame_number, "shape": frame.shape, "frame": frame, "t": t}
         violations = []
         for name, (mod, _) in self.modules.items():
-            violations.extend(mod.process(by_module.get(name, []), info))
+            if name == "garbage":
+                if hires:
+                    self.last_garbage = mod.process(by_module.get(name, []), info)
+                violations.extend(self.last_garbage)
+            else:
+                violations.extend(mod.process(by_module.get(name, []), info))
         return violations, inf_ms
 
     def run(self, source, out_dir="outputs", show=False):
         os.makedirs(out_dir, exist_ok=True)
         cfg = self.cfg
         logger = Logger(out_dir, source, cfg.get("dedupe_cooldown_s", 5), cfg.get("dedupe_iou", 0.5),
-                        cfg.get("snapshot_mode", "crop"), cfg.get("gps", ""))
+                        cfg.get("snapshot_mode", "crop"), cfg.get("gps", ""),
+                        cfg.get("track_gap_s", 1.5), cfg.get("track_match", 1.0),
+                        cfg.get("snapshot_padding", 0.3),
+                        cfg.get("reid_threshold", 0.42), cfg.get("reid_window_s", 60),
+                        cfg.get("blur_threshold", 40))
         src = str(source)
         is_image = os.path.splitext(src)[1].lower() in IMAGE_EXTS
         inf_times = []
@@ -115,10 +152,11 @@ class Pipeline:
                         h, w = frame.shape[:2]
                         writer = open_writer(out_path, fps, (w, h))
                     if n % skip == 0:
-                        last, inf_ms = self._process(frame, n)
-                        inf_times.append(inf_ms)
                         t = time.time() - t_start if is_live else n / fps
+                        last, inf_ms = self._process(frame, n, t)
+                        inf_times.append(inf_ms)
                         logger.log(frame, last, n, t)
+                        self._log_evidence(logger)
                     # Skipped frames reuse the last annotations.
                     draw(frame, last, self.polygon)
                     writer.write(frame)
@@ -138,6 +176,7 @@ class Pipeline:
                 writer.release()
             if show:
                 cv2.destroyAllWindows()
+            self._log_evidence(logger, final=True)
             logger.close()
 
         wall = time.time() - t_start

@@ -7,7 +7,13 @@ model:
 frame_skip: 3          # run the model on every Nth frame (1 = every frame)
 dedupe_cooldown_s: 5   # don't re-log same module + IoU>0.5 box within this many seconds
 dedupe_iou: 0.5
+track_gap_s: 1.5       # keep following an object through gaps up to this long, so it is logged once
+track_match: 1.0       # same object if its centre moved less than this many box-widths
+blur_threshold: 40     # skip images less sharp than this
+reid_threshold: 0.42  # same person if clothing-colour distance is below this (0 = identical)
+reid_window_s: 60      # how far back to compare clothing
 snapshot_mode: crop    # crop | full
+snapshot_padding: 0.3  # margin around a crop, as a fraction of the box's longer side
 gps: ""                # optional fixed GPS string written to the CSV
 
 modules:
@@ -18,15 +24,18 @@ modules:
 
   garbage:
     enabled: true
-    prompts: ["plastic bag", "trash bag", "pile of garbage", "garbage pile", "litter on road"]  # "plastic bag" scored best in tests
-    conf: 0.15
-    persist_frames: 5   # must be seen in ~same place for this many processed frames
-    match_iou: 0.3      # IoU used to match a box to the previous frame's box
+    prompts: ["pile of trash bags", "rock", "stone block", "concrete block", "car", "person", "tree", "bush"]  # all but the first are distractors
+    conf: 0.1
+    imgsz: 1280         # separate high-resolution pass; dumps need it
+    hires_every: 5      # run that pass on every Nth processed frame
+    min_boxes: 5        # boxes that must cluster together to count as a dump
+    persist_frames: 2   # consecutive high-resolution passes the dump must appear on
 
   helmet:
     enabled: true
-    prompts: ["motorcycle", "person", "helmet", "bicycle"]  # "bicycle" is a distractor so bikes are not called motorcycles
+    prompts: ["motorcycle", "person", "helmet", "bicycle", "bicycle rickshaw", "tricycle"]  # cycle prompts exempt cyclists
     conf: 0.25
+    min_conf: 0.1       # keep weak detections too, so low-scoring cycles can be exempted
     head_fraction: 0.3  # top part of rider box where a helmet must appear
 
   encroachment:
@@ -37,7 +46,17 @@ modules:
     # polygon: [[100, 400], [600, 400], [600, 720], [100, 720]]
     polygon: []
 
+  wrong_side:
+    enabled: false
+    prompts: ["motorcycle", "person", "bicycle", "bicycle rickshaw", "tricycle"]
+    conf: 0.25
+    min_conf: 0.1
+    min_votes: 5        # clear front/rear readings a bike needs
+    min_others: 3       # other bikes needed before a majority direction counts
+
 profiles:
+  wrongside: [helmet, wrong_side]
+  all: [pothole, garbage, helmet, wrong_side]
   dashcam: [pothole, helmet]
   cctv: [garbage, encroachment, helmet]
   phone: [pothole, garbage]

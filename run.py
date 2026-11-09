@@ -13,7 +13,7 @@ from core.pipeline import Pipeline, load_config  # noqa: E402
 def main():
     ap = argparse.ArgumentParser(description="Road monitoring detection (YOLOE zero-shot)")
     ap.add_argument("--source", required=True, help="image/video path, 0 for webcam, or rtsp/http URL")
-    ap.add_argument("--profile", choices=["dashcam", "cctv", "phone"], help="overrides module toggles")
+    ap.add_argument("--profile", choices=["dashcam", "cctv", "phone", "wrongside", "all"], help="overrides module toggles")
     ap.add_argument("--out", default="outputs", help="output folder")
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--show", action="store_true", help="show a live preview window")

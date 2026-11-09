@@ -1,46 +1,49 @@
-from core.utils import iou
+PROMPTS = ["pile of trash bags", "rock", "stone block", "concrete block", "car", "person", "tree", "bush"]
+CONF = 0.1
 
-PROMPTS = ["plastic bag", "trash bag", "pile of garbage", "garbage pile", "litter on road"]
-CONF = 0.15
+
+def _near(a, b):
+    """True if two boxes touch once a is grown by its own size on every side."""
+    w, h = a[2] - a[0], a[3] - a[1]
+    return a[0] - w < b[2] and b[0] < a[2] + w and a[1] - h < b[3] and b[1] < a[3] + h
+
+
+def _clusters(dets):
+    """Groups detections whose boxes are near each other."""
+    left, groups = list(dets), []
+    while left:
+        group, stack = [], [left.pop()]
+        while stack:
+            d = stack.pop()
+            group.append(d)
+            near = [o for o in left if _near(d["box"], o["box"]) or _near(o["box"], d["box"])]
+            left = [o for o in left if o not in near]
+            stack.extend(near)
+        groups.append(group)
+    return groups
 
 
 class Module:
-    """Reports garbage only once it has stayed in roughly the same place for
-    `persist_frames` processed frames, so a bag being carried is ignored."""
+    """A real dump produces many 'pile of trash bags' boxes close together; a stone or a
+    stray bag produces one or two. Reports a cluster of at least `min_boxes` that has
+    been seen on `persist_frames` consecutive high-resolution passes. The other prompts
+    are distractors that take rocks, cars etc. away from the trash prompt."""
     name = "garbage"
 
     def __init__(self, cfg):
         self.conf = cfg.get("conf", CONF)
-        self.persist = cfg.get("persist_frames", 5)
-        self.match_iou = cfg.get("match_iou", 0.3)
-        self.tracks = []  # dicts: box, count, missed
+        self.target = cfg.get("target", PROMPTS[0])
+        self.min_boxes = cfg.get("min_boxes", 5)
+        self.persist = cfg.get("persist_frames", 2)
+        self.streak = 0
 
     def process(self, detections, frame_info):
-        dets = [d for d in detections if d["conf"] >= self.conf]
-        matched = set()
-        for d in dets:
-            best, best_iou = None, self.match_iou
-            for i, t in enumerate(self.tracks):
-                if i in matched:
-                    continue
-                v = iou(d["box"], t["box"])
-                if v >= best_iou:
-                    best, best_iou = i, v
-            if best is None:
-                self.tracks.append({"box": d["box"], "count": 1, "missed": 0, "det": d})
-                matched.add(len(self.tracks) - 1)
-            else:
-                t = self.tracks[best]
-                t.update(box=d["box"], count=t["count"] + 1, missed=0, det=d)
-                matched.add(best)
-
-        # Allow one missed processed frame before a track is dropped.
-        for i, t in enumerate(self.tracks):
-            if i not in matched:
-                t["missed"] += 1
-        self.tracks = [t for t in self.tracks if t["missed"] <= 1]
-
-        return [
-            {"module": self.name, "label": t["det"]["label"], "conf": t["det"]["conf"], "box": t["box"]}
-            for t in self.tracks if t["missed"] == 0 and t["count"] >= self.persist
-        ]
+        dets = [d for d in detections if d["label"] == self.target and d["conf"] >= self.conf]
+        dumps = [g for g in _clusters(dets) if len(g) >= self.min_boxes]
+        self.streak = self.streak + 1 if dumps else 0
+        if self.streak < self.persist:
+            return []
+        return [{"module": self.name, "label": "garbage dump", "conf": max(d["conf"] for d in g),
+                 "box": [min(d["box"][0] for d in g), min(d["box"][1] for d in g),
+                         max(d["box"][2] for d in g), max(d["box"][3] for d in g)]}
+                for g in dumps]
