@@ -38,6 +38,10 @@ class Module:
         self.settle_s = cfg.get("settle_s", 20)         # live sources: wait this long before judging
         self.history_s = cfg.get("history_s", 60)       # live sources: traffic compared against
         self.max_gap = cfg.get("max_gap", 8)            # processed frames a track survives unseen
+        self.reset()
+
+    def reset(self):
+        """Forget everything from the previous source."""
         self.tracks = []    # bikes currently followed
         self.finished = []  # bikes no longer in view, still needed for the majority
         self.count = 0

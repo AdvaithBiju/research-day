@@ -35,6 +35,10 @@ class Module:
         self.target = cfg.get("target", PROMPTS[0])
         self.min_boxes = cfg.get("min_boxes", 5)
         self.persist = cfg.get("persist_frames", 2)
+        self.reset()
+
+    def reset(self):
+        """Forget everything from the previous source."""
         self.streak = 0
 
     def process(self, detections, frame_info):

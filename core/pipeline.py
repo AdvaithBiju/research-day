@@ -103,7 +103,17 @@ class Pipeline:
                 violations.extend(mod.process(by_module.get(name, []), info))
         return violations, inf_ms
 
+    def reset(self):
+        """Clear everything carried between frames, so one source can't leak into the next
+        (e.g. the last garbage result being re-reported on the next video's first frames)."""
+        self.last_garbage = []
+        self.pass_count = 0
+        for mod, _ in self.modules.values():
+            if hasattr(mod, "reset"):
+                mod.reset()
+
     def run(self, source, out_dir="outputs", show=False):
+        self.reset()
         os.makedirs(out_dir, exist_ok=True)
         cfg = self.cfg
         logger = Logger(out_dir, source, cfg.get("dedupe_cooldown_s", 5), cfg.get("dedupe_iou", 0.5),
