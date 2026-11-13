@@ -6,3 +6,5 @@ pandas
 # Tokenizer for YOLOE text prompts. Ultralytics auto-installs it on first run;
 # listing it here avoids that download happening during a demo.
 clip @ git+https://github.com/ultralytics/CLIP.git
+openpyxl
+pillow

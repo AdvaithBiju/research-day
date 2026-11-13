@@ -1,0 +1,3 @@
+[server]
+# Road videos are often several hundred MB; the default limit is 200 MB.
+maxUploadSize = 4096
