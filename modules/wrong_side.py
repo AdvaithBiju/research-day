@@ -1,8 +1,9 @@
 """Wrong-side riding: works out which way each ridden motorcycle faces and flags the ones
 facing against most of the other traffic. Facing does not depend on camera movement.
-Red in the middle of a bike = tail-light (going away). No red plus a bright white
-patch = headlight (coming towards the camera). Each bike votes over many frames."""
+Red in the middle of a bike = tail-light (going away). No red plus a lamp-shaped bright
+white patch = headlight (coming towards the camera). Each bike votes over many frames."""
 import cv2
+import numpy as np
 
 from core.utils import find_riders
 
@@ -10,7 +11,20 @@ PROMPTS = ["motorcycle", "person", "bicycle", "bicycle rickshaw", "tricycle"]
 CONF = 0.25
 
 
-def read_facing(frame, bike, red_min=0.0015, white_min=0.006):
+def _has_headlight(white, area_min=0.006, fill_min=0.45, aspect_max=3.0):
+    """True if a white patch is shaped like a lamp: solid and roughly round or oval.
+    A white or light shirt hanging over the bike shows up as thin, wide, ragged streaks
+    instead (measured: lamps fill ~63% of their bounding box at width ~1.5x height;
+    shirt streaks fill ~24% at ~5x), so those don't count."""
+    n, _, stats, _ = cv2.connectedComponentsWithStats(white.astype(np.uint8))
+    for x, y, w, h, area in stats[1:]:
+        if (area / white.size >= area_min and area / (w * h) >= fill_min
+                and 1 / aspect_max <= w / h <= aspect_max):
+            return True
+    return False
+
+
+def read_facing(frame, bike, red_min=0.0015):
     """'rear', 'front', or None when the bike gives no clear signal."""
     x1, y1, x2, y2 = (int(c) for c in bike)
     w = x2 - x1
@@ -21,7 +35,7 @@ def read_facing(frame, bike, red_min=0.0015, white_min=0.006):
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
     if (((h < 8) | (h > 172)) & (s > 130) & (v > 110)).mean() >= red_min:
         return "rear"
-    if ((v > 235) & (s < 40)).mean() >= white_min:
+    if _has_headlight((v > 235) & (s < 40)):
         return "front"
     return None
 
