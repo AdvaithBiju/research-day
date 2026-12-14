@@ -163,7 +163,7 @@ class Pipeline:
                 frames_read = 1
                 violations, inf_ms = self._process(frame, 0)
                 inf_times.append(inf_ms)
-                logger.log(frame, violations, 0, 0.0)
+                logger.log(frame, [v for v in violations if not v.get("ok")], 0, 0.0)
                 draw(frame, violations, self.polygon)
                 out_path = os.path.join(out_dir, "annotated_" + os.path.basename(src))
                 cv2.imwrite(out_path, frame)
@@ -190,7 +190,7 @@ class Pipeline:
                         t = time.time() - t_start if is_live else n / fps
                         last, inf_ms = self._process(frame, n, t)
                         inf_times.append(inf_ms)
-                        logger.log(frame, last, n, t)
+                        logger.log(frame, [v for v in last if not v.get("ok")], n, t)  # "ok" = allowed, shown only
                         self._log_evidence(logger)
                     # Skipped frames reuse the last annotations.
                     draw(frame, last, self.polygon)

@@ -29,7 +29,7 @@ from PIL import Image  # noqa: E402
 from core.logger import format_video_time  # noqa: E402
 from core.pipeline import Pipeline, load_config  # noqa: E402
 
-PROFILE = "all"  # every check: pothole, garbage, helmet, wrong side
+PROFILE = "all"  # every check: pothole, garbage, helmet, wrong side, phone use
 RUNS_DIR = os.path.join("outputs", "app_runs")
 UPLOAD_TYPES = ["mp4", "avi", "mov", "mkv", "jpg", "jpeg", "png", "bmp", "webp"]
 COLUMNS = 3
@@ -288,7 +288,8 @@ st.set_page_config(page_title="Road Monitoring", layout="wide")
 os.makedirs(RUNS_DIR, exist_ok=True)
 start_worker()
 st.title("Road Monitoring Detection")
-st.caption("Checks every upload for potholes, garbage dumps, riders without helmets and wrong-side riding.")
+st.caption("Checks every upload for potholes, garbage dumps, riders without helmets, wrong-side riding "
+           "and phone use (Google Maps allowed, anything else like YouTube Shorts flagged).")
 
 if "video" in st.query_params:
     detail_page(st.query_params["video"])

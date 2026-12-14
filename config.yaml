@@ -69,9 +69,19 @@ modules:
     majority: 0.85      # share of them that must disagree with the flagged one
     approach_rate: 0.5  # moving camera: how fast the box must grow (oncoming speed)
 
+  phone_use:
+    enabled: true
+    # Rider's phone: Google Maps = navigation (allowed, green box, not logged).
+    # Any other app (YouTube Shorts, feeds, games) = distracted rider (red box, logged).
+    prompts: ["cell phone", "smartphone screen"]
+    conf: 0.1
+    vote_len: 7         # recent screen checks averaged into one verdict
+    min_votes: 3        # checks needed before a verdict is shown
+    hold_frames: 10     # processed frames the phone box survives a missed detection
+
 profiles:
   wrongside: [helmet, wrong_side]
-  all: [pothole, garbage, helmet, wrong_side]
+  all: [pothole, garbage, helmet, wrong_side, phone_use]
   dashcam: [pothole, helmet]
   cctv: [garbage, encroachment, helmet]
   phone: [pothole, garbage]

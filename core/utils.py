@@ -82,7 +82,7 @@ def draw(frame, violations, polygon=None):
         cv2.polylines(frame, [np.asarray(polygon, np.int32)], True, COLORS["encroachment"], 2)
     for v in violations:
         x1, y1, x2, y2 = map(int, v["box"])
-        c = COLORS.get(v["module"], (0, 255, 0))
+        c = v.get("color") or COLORS.get(v["module"], (0, 255, 0))
         cv2.rectangle(frame, (x1, y1), (x2, y2), c, 2)
         text = f'{v["module"]}: {v["label"]} {v["conf"]:.2f}'
         (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
