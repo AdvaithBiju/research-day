@@ -1,3 +1,15 @@
 [server]
 # Road videos are often several hundred MB; the default limit is 200 MB.
 maxUploadSize = 4096
+# Serves static/ (pixel fonts, team photos) at /app/static/
+enableStaticServing = true
+
+[theme]
+base = "dark"
+primaryColor = "#f7c41a"
+backgroundColor = "#0d0d12"
+secondaryBackgroundColor = "#1a1a24"
+textColor = "#f2f2f2"
+
+[client]
+toolbarMode = "viewer"   # hide the Deploy button

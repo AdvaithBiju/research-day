@@ -28,6 +28,7 @@ from PIL import Image  # noqa: E402
 
 from core.logger import format_video_time  # noqa: E402
 from core.pipeline import Pipeline, load_config  # noqa: E402
+import ui  # noqa: E402
 
 PROFILE = "all"  # every check: pothole, garbage, helmet, wrong side, phone use
 RUNS_DIR = os.path.join("outputs", "app_runs")
@@ -35,7 +36,7 @@ UPLOAD_TYPES = ["mp4", "avi", "mov", "mkv", "jpg", "jpeg", "png", "bmp", "webp"]
 COLUMNS = 3
 THUMB_H = 160  # picture height in the Excel file, pixels
 
-STATUS_TEXT = {"queued": "⏳ Waiting", "processing": "⚙️ Processing…", "done": "✅ Done", "failed": "❌ Failed"}
+STATUS_TEXT = {"queued": "WAITING", "processing": "WORKING", "done": "DONE", "failed": "FAILED"}
 
 
 # ---------- stored runs ----------
@@ -81,6 +82,11 @@ def add_upload(up):
                "status": "queued", "source": src, "rows": []})
 
 
+def delete_run(run_id):
+    """Removes an upload with its annotated video and pictures."""
+    shutil.rmtree(os.path.join(RUNS_DIR, run_id), ignore_errors=True)
+
+
 def summary(meta):
     if meta["status"] != "done":
         return "–"
@@ -123,7 +129,10 @@ def worker_loop():
     while True:
         queued = [m for m in list_runs() if m["status"] == "queued"]
         if queued:
-            process(pipe, queued[-1])  # oldest upload first
+            try:
+                process(pipe, queued[-1])  # oldest upload first
+            except OSError:
+                pass  # the result was removed (X) while it was being saved
         else:
             time.sleep(1)
 
@@ -192,104 +201,141 @@ def excel_for(runs):
 
 # ---------- pages ----------
 
-def list_page():
-    with st.form("upload", clear_on_submit=True):
-        files = st.file_uploader("Upload videos or images (you can select many at once)",
-                                 type=UPLOAD_TYPES, accept_multiple_files=True)
-        if st.form_submit_button("Upload and process", type="primary") and files:
-            for up in files:
-                add_upload(up)
-            st.toast(f"Added {len(files)} file(s) to the queue")
+def html(markup):
+    st.html(markup)
 
-    results_table()
+
+def list_page():
+    with st.container(key="win_brief"):
+        html(ui.brief())
+
+    with st.container(key="win_upload"):
+        html(ui.bar("UPLOAD VIDEOS OR IMAGES"))
+        with st.form("upload", clear_on_submit=True):
+            files = st.file_uploader("MP4, AVI, MOV, MKV, JPG, PNG - select many at once - up to 4 GB each",
+                                     type=UPLOAD_TYPES, accept_multiple_files=True)
+            if st.form_submit_button("UPLOAD AND PROCESS >") and files:
+                for up in files:
+                    add_upload(up)
+                st.toast(f"Added {len(files)} file(s) to the queue")
+
+    with st.container(key="win_results"):
+        results_table()
+
+    with st.container(key="win_team"):
+        html(ui.team())
+    html(ui.FOOT)
+
+
+WIDTHS = [2.3, 1.5, 1.25, 3, 1.05, 0.55]
 
 
 @st.fragment(run_every=3)
 def results_table():
     """Refreshes itself every 3 s so statuses update while videos process."""
     runs = list_runs()
-    head, dl = st.columns([3, 1])
-    head.header(f"Results ({len(runs)})")
+    html(ui.bar(f"RESULTS ({len(runs)})", "10010"))
+    head, dl = st.columns([3, 1.3], vertical_alignment="center")
+    head.markdown(f"{len(runs)} upload{'s' if len(runs) != 1 else ''}")
     if not runs:
-        st.info("No videos yet. Upload some above.")
+        st.markdown("No videos yet. Upload some above.")
         return
     if any(m["status"] == "done" for m in runs):
-        dl.download_button("⬇️ Excel – all videos", excel_for(runs), "road_monitor_all_videos.xlsx",
+        dl.download_button("EXCEL - ALL VIDEOS", excel_for(runs), "road_monitor_all_videos.xlsx",
                            use_container_width=True, key="xl_all")
 
-    widths = [3, 2, 1.4, 4, 1.3]
-    for col, title in zip(st.columns(widths), ["Video", "Uploaded", "Status", "Result", ""]):
-        col.markdown(f"**{title}**")
+    for col, title in zip(st.columns(WIDTHS), ["VIDEO", "UPLOADED", "STATUS", "RESULT", "", ""]):
+        col.html(f'<div class="nm-th">{title}</div>')
+    confirm = st.session_state.get("confirm_delete")
     for m in runs:
-        c = st.columns(widths, vertical_alignment="center")
-        c[0].write(m["name"])
-        c[1].write(m["uploaded"].replace("T", " "))
-        c[2].write(STATUS_TEXT.get(m["status"], m["status"]))
-        c[3].write(summary(m))
+        html('<div class="nm-rule"></div>')
+        c = st.columns(WIDTHS, vertical_alignment="center")
+        c[0].html(f'<div class="nm-cell">{m["name"]}</div>')
+        c[1].html(f'<div class="nm-cell">{m["uploaded"][5:16].replace("T", " ")}</div>')
+        c[2].html(f'<span class="nm-st {m["status"]}">{STATUS_TEXT.get(m["status"], m["status"])}</span>')
+        c[3].html(f'<div class="nm-cell">{summary(m)}</div>')
         if m["status"] in ("done", "failed"):
-            if c[4].button("View results", key="view_" + m["id"], use_container_width=True):
+            if c[4].button("VIEW", key="view_" + m["id"], use_container_width=True):
                 st.query_params["video"] = m["id"]
                 st.rerun()
+        # A video being processed can't be removed until it finishes.
+        if c[5].button("X", key="del_" + m["id"], disabled=m["status"] == "processing",
+                       help="Remove this result"):
+            st.session_state["confirm_delete"] = m["id"]
+            st.rerun(scope="fragment")
+        if confirm == m["id"]:
+            q, yes, no = st.columns([4, 1.2, 1.2], vertical_alignment="center")
+            q.html(f'<div class="nm-confirm">Remove this result? ({m["name"]})</div>')
+            if yes.button("YES, REMOVE", key="del_yes", use_container_width=True):
+                delete_run(m["id"])
+                st.session_state.pop("confirm_delete", None)
+                st.rerun(scope="fragment")
+            if no.button("NO", key="del_no", use_container_width=True):
+                st.session_state.pop("confirm_delete", None)
+                st.rerun(scope="fragment")
 
 
 def detail_page(run_id):
-    if st.button("← Back to all results"):
-        del st.query_params["video"]
-        st.rerun()
     try:
         meta = load_meta(run_id)
     except (OSError, ValueError):
-        st.error("This result no longer exists.")
-        return
+        meta = None
+    with st.container(key="win_detail"):
+        html(ui.bar(meta["name"] if meta else "RESULT"))
+        if st.button("< BACK TO ALL RESULTS", key="back"):
+            del st.query_params["video"]
+            st.rerun()
+        if meta is None:
+            st.error("This result no longer exists.")
+            return
+        if meta["status"] == "failed":
+            st.error("Processing failed.")
+            st.code(meta.get("error", ""))
+            return
+        if meta["status"] != "done":
+            st.info("Still processing. Go back and check again in a while.")
+            return
 
-    st.header(meta["name"])
-    if meta["status"] == "failed":
-        st.error("Processing failed.")
-        st.code(meta.get("error", ""))
-        return
-    if meta["status"] != "done":
-        st.info("Still processing. Go back and check again in a while.")
-        return
+        rows = meta["rows"]
+        left, right = st.columns([3, 1.3], vertical_alignment="center")
+        left.markdown(summary(meta))
+        right.download_button("EXCEL - THIS VIDEO", excel_for([meta]),
+                              os.path.splitext(meta["name"])[0] + "_results.xlsx", use_container_width=True,
+                              key="xl_one")
 
-    rows = meta["rows"]
-    left, right = st.columns([3, 1])
-    left.write(summary(meta))
-    right.download_button("⬇️ Excel – this video", excel_for([meta]),
-                          os.path.splitext(meta["name"])[0] + "_results.xlsx", use_container_width=True)
+        if not rows:
+            st.success("No issues found.")
+        for label in sorted({r["label"] for r in rows}):
+            group = [r for r in rows if r["label"] == label]
+            st.subheader(f"{label.upper()} ({len(group)})")
+            cols = st.columns(COLUMNS)
+            for i, r in enumerate(group):
+                caption = f"{r['confidence']:.0%} confidence"
+                if r.get("video_time"):
+                    caption = f"at {r['video_time']} · {caption}"
+                cols[i % COLUMNS].image(r["snapshot_path"], caption=caption, use_container_width=True)
 
-    if not rows:
-        st.success("No issues found.")
-    for label in sorted({r["label"] for r in rows}):
-        group = [r for r in rows if r["label"] == label]
-        st.subheader(f"{label.capitalize()} ({len(group)})")
-        cols = st.columns(COLUMNS)
-        for i, r in enumerate(group):
-            caption = f"{r['confidence']:.0%} confidence"
-            if r.get("video_time"):
-                caption = f"at {r['video_time']} · {caption}"
-            cols[i % COLUMNS].image(r["snapshot_path"], caption=caption, use_container_width=True)
-
-    st.divider()
-    st.subheader("Annotated result")
-    if meta["is_video"]:
-        st.video(meta["output"])
-        with open(meta["output"], "rb") as f:
-            st.download_button("Download annotated video", f, "annotated_" + os.path.basename(meta["name"]))
-    else:
-        st.image(meta["output"])
-    s = meta["stats"]
-    st.caption(f"Frames processed: {s['frames_processed']} / {s['frames_read']} | "
-               f"avg inference {s['avg_inference_ms']:.1f} ms | took {meta['started'][11:]} → {meta['finished'][11:]}")
-    with st.expander("Detections table"):
-        st.dataframe(pd.DataFrame(rows))
+    with st.container(key="win_video"):
+        html(ui.bar("ANNOTATED RESULT"))
+        if meta["is_video"]:
+            st.video(meta["output"])
+            with open(meta["output"], "rb") as f:
+                st.download_button("DOWNLOAD ANNOTATED VIDEO", f, "annotated_" + os.path.basename(meta["name"]))
+        else:
+            st.image(meta["output"])
+        s = meta["stats"]
+        st.caption(f"Frames processed: {s['frames_processed']} / {s['frames_read']} | "
+                   f"avg inference {s['avg_inference_ms']:.1f} ms | took {meta['started'][11:]} → {meta['finished'][11:]}")
+        with st.expander("Detections table"):
+            st.dataframe(pd.DataFrame(rows))
 
 
-st.set_page_config(page_title="Road Monitoring", layout="wide")
+st.set_page_config(page_title="Namma Road Monitor", layout="wide")
 os.makedirs(RUNS_DIR, exist_ok=True)
 start_worker()
-st.title("Road Monitoring Detection")
-st.caption("Checks every upload for potholes, garbage dumps, riders without helmets, wrong-side riding "
-           "and phone use (Google Maps allowed, anything else like YouTube Shorts flagged).")
+html(ui.CSS)
+with st.container(key="win_hero"):
+    html(ui.hero())
 
 if "video" in st.query_params:
     detail_page(st.query_params["video"])
