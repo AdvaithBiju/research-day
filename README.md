@@ -141,3 +141,13 @@ modules/           pothole.py, garbage.py, helmet.py, encroachment.py
 ```
 
 `samples/` and `outputs/` are not in the repo. Put your own test images/videos in `samples/`. The development tests used Wikimedia Commons road photos and the Intel IoT DevKit `person-bicycle-car-detection.mp4` sample video.
+
+## Phone-use check (separate sub-unit)
+
+`phone_monitor/phone_use.py` checks a rider's phone screen. Google Maps on screen means navigation, which is allowed. Anything else (YouTube, Shorts, etc.) is flagged as a distracted rider, whether the rider is stopped or moving. It runs on its own and is not part of `run.py`.
+
+```bash
+python phone_monitor/phone_use.py --source video.mp4 --out outputs/phone
+```
+
+It writes `annotated.mp4` (green "OK - NAVIGATION IN USE" or red "VIOLATION - DISTRACTED RIDER") and `screen_scores.csv` with the per-check scores. The decision mixes a map-colour cue (share of map-blue/green pixels on the lit screen) with a CLIP zero-shot score, averaged over the last 7 checks.
