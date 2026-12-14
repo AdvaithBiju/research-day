@@ -23,6 +23,11 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 # pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 
 pip install -r requirements.txt
+
+# Trained models for potholes and helmets (not in git, ~12 MB):
+mkdir models
+curl -L -o models/pothole_yolo11.pt https://huggingface.co/SPatel02/pothole-detection-yolo11/resolve/main/best.pt
+curl -L -o models/helmet_yolov8n.pt https://huggingface.co/Ganesh-Nadkarni/helmet-detection-yolov8/resolve/main/helmet_yolov8n.pt
 ```
 
 The first run downloads `yoloe-26s-seg.pt` (~30 MB) and the MobileCLIP text encoder `mobileclip2_b.ts` (~240 MB) into this folder. **Do one run before the demo** so nothing downloads live. `run.py` and `app.py` always switch to this folder, so the files are reused.
@@ -95,10 +100,7 @@ Encroachment is **off unless a polygon is set** (a warning is printed). It is me
 An object is flagged when the bottom-centre of its box (where it touches the ground) is inside the polygon. The polygon is drawn on the output.
 
 ### Module rules
-- **Pothole**: confidence threshold only.
-- **Garbage**: reported only after a box stays in roughly the same place (IoU ≥ `match_iou`) for `persist_frames` processed frames. One missed frame is tolerated. A carried bag moves and is ignored.
-- **Helmet**: a rider is a `person` box that overlaps a `motorcycle` box with the person's horizontal centre over the bike. If no `helmet` box overlaps the top `head_fraction` (30%) of the rider box, the rider is flagged "no helmet".
-- **Encroachment**: bottom-centre point inside the polygon.
+Every rule on top of the YOLOE detections, why it exists, and a log of reported false detections are in [docs/RULES.md](docs/RULES.md). Add to its mistakes log whenever a wrong detection is found.
 
 ## Performance (measured on this laptop: 8-thread CPU, no GPU)
 
@@ -114,7 +116,7 @@ On CPU, live webcam runs at a few FPS. To go faster on CPU, set `model.path: yol
 
 ## Known limitations
 
-- **Zero-shot potholes are weak.** On 5 real pothole photos, YOLOE-26s with text prompts found potholes in 2 (scores 0.12–0.17), hence `conf: 0.12`. That low threshold also produced one false hit on an oil stain. YOLOE-26m found 4 of 5 but is 2.5× slower; switch `model.path` to `yoloe-26m-seg.pt` if accuracy matters more than speed. A visual prompt (embedding a reference pothole crop) was tried and did not help on unseen images.
+- **Zero-shot potholes are weak.** On 5 real pothole photos, YOLOE-26s with text prompts found potholes in 2 (scores 0.12–0.17), so `conf` was first set to 0.12, but that let through false hits (an oil stain, bike mirrors) at 13–26%. It is now `conf: 0.40`, which drops those at the cost of missing faint real potholes. YOLOE-26m found 4 of 5 but is 2.5× slower; switch `model.path` to `yoloe-26m-seg.pt` if accuracy matters more than speed. A visual prompt (embedding a reference pothole crop) was tried and did not help on unseen images.
 - **Garbage**: works on distinct bags and piles. A whole field of mixed waste scores very low (no clear object boundary).
 - **Encroachment can't tell parked from moving.** `"parked car"` matches any car, and a car *driving* through the polygon is flagged on several frames (the IoU dedupe can't match a box that keeps moving). Fine for a fixed camera on a footpath. Real parked-vs-moving needs tracking (phase 2).
 - **Helmet**: tiny or distant riders and heavy occlusion cause misses. Hair or caps are sometimes taken as a helmet. Riders squeezed onto one scooter can overlap enough (IoU > 0.5) that dedupe logs fewer rows than boxes drawn.

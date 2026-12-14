@@ -19,8 +19,14 @@ gps: ""                # optional fixed GPS string written to the CSV
 modules:
   pothole:
     enabled: true
-    prompts: ["pothole", "road crack"]
-    conf: 0.12          # zero-shot pothole scores are low; see README
+    # YOLOE's "pothole" prompt found almost nothing on real footage, so potholes use a
+    # YOLO11 model trained on potholes (SPatel02/pothole-detection-yolo11 on Hugging Face).
+    model: models/pothole_yolo11.pt
+    prompts: ["pothole"]
+    conf: 0.30
+    # Pothole boxes on any of these (YOLOE, same pass as everything else) are dropped.
+    veto_prompts: ["car", "auto rickshaw", "bus", "truck", "motorcycle", "person", "manhole cover", "drain grate", "paving tiles", "rock"]
+    veto_conf: 0.3
 
   garbage:
     enabled: true
@@ -36,7 +42,11 @@ modules:
     prompts: ["motorcycle", "person", "helmet", "bicycle", "bicycle rickshaw", "tricycle"]  # cycle prompts exempt cyclists
     conf: 0.25
     min_conf: 0.1       # keep weak detections too, so low-scoring cycles can be exempted
-    head_fraction: 0.3  # top part of rider box where a helmet must appear
+    # Each rider's upper body is checked by a model trained on motorcyclists
+    # (Ganesh-Nadkarni/helmet-detection-yolov8). Flag only on a clear bare-head call.
+    helmet_model: models/helmet_yolov8n.pt
+    no_helmet_conf: 0.45  # how sure "Without Helmet" must be
+    min_rider_px: 90      # riders shorter than this (pixels) are too small to judge
 
   encroachment:
     enabled: false
@@ -48,11 +58,16 @@ modules:
 
   wrong_side:
     enabled: false
-    prompts: ["motorcycle", "person", "bicycle", "bicycle rickshaw", "tricycle"]
+    # Follows each vehicle's real movement. Fixed camera: compared with the same lane.
+    # Moving camera: flagged if it comes at us on the side most oncoming traffic avoids.
+    prompts: ["motorcycle", "person", "bicycle", "bicycle rickshaw", "tricycle", "car", "bus", "truck"]
     conf: 0.25
     min_conf: 0.1
-    min_votes: 5        # clear front/rear readings a bike needs
-    min_others: 3       # other bikes needed before a majority direction counts
+    min_points: 5       # sightings a vehicle needs before it is judged
+    min_travel: 1.5     # must move this many of its own heights to have a direction
+    min_others: 4       # vehicles needed to know the normal direction / side
+    majority: 0.85      # share of them that must disagree with the flagged one
+    approach_rate: 0.5  # moving camera: how fast the box must grow (oncoming speed)
 
 profiles:
   wrongside: [helmet, wrong_side]

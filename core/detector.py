@@ -71,3 +71,25 @@ class Detector:
                 for owner in self.owners[k]:
                     by_module.setdefault(owner, []).append(det)
         return by_module, r.speed.get("inference", 0.0)
+
+
+class TrainedDetector:
+    """A YOLO model already trained for one job (e.g. potholes), used where YOLOE's text
+    prompts fail. Same output format as Detector: ({module: [detections]}, inference_ms)."""
+
+    def __init__(self, path, module, conf, imgsz=640, device="auto"):
+        from ultralytics import YOLO
+        self.device = pick_device(device)
+        self.model = YOLO(path)
+        self.module, self.conf, self.imgsz = module, conf, imgsz
+        print(f"[detector] {path} on {self.device} for {module}, classes {list(self.model.names.values())}")
+
+    def __call__(self, frame):
+        r = self.model.predict(frame, imgsz=self.imgsz, conf=self.conf, device=self.device,
+                               verbose=False, retina_masks=False)[0]
+        dets = []
+        if r.boxes is not None and len(r.boxes):
+            for box, c, k in zip(r.boxes.xyxy.cpu().numpy(), r.boxes.conf.cpu().numpy(),
+                                 r.boxes.cls.cpu().numpy().astype(int)):
+                dets.append({"label": str(self.model.names[k]).lower(), "conf": float(c), "box": box.tolist()})
+        return {self.module: dets}, r.speed.get("inference", 0.0)

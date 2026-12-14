@@ -145,7 +145,9 @@ class Logger:
         """t = seconds (video time for files, wall time for live streams).
         Must be called on the clean frame, before annotations are drawn."""
         for v in violations:
-            if self._is_blurry(frame, v["box"]):  # not registered, so a sharper frame can still log it
+            # People only: road surfaces (potholes, puddles) are smooth and always scored as blurry.
+            # Not registered, so a sharper frame can still log it.
+            if v.get("person") and not v.get("once") and self._is_blurry(frame, v["box"]):
                 continue
             if not v.get("once"):  # "once": already decided as one object, box is relative to a saved crop
                 tracked = self._is_tracked(t, v)

@@ -6,11 +6,10 @@ import time
 import cv2
 import yaml
 
-from core.detector import Detector
+from core.detector import Detector, TrainedDetector
 from core.logger import Logger
 from core.utils import draw
 from modules import REGISTRY
-from modules.helmet import HEAD_PROMPTS
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -58,13 +57,34 @@ class Pipeline:
     def __init__(self, cfg):
         self.cfg = cfg
         self.modules = build_modules(cfg)
+        # Modules with their own trained model (e.g. pothole) skip YOLOE entirely.
+        self.trained = []
+        for name, (_, mcfg) in self.modules.items():
+            if mcfg.get("model"):
+                self.trained.append(TrainedDetector(mcfg["model"], name, mcfg["conf"],
+                                                    mcfg.get("imgsz", cfg["model"].get("imgsz", 640)),
+                                                    cfg["model"].get("device", "auto")))
+        own = {d.module for d in self.trained}
         # Garbage needs its own high-resolution pass; everything else shares the main one.
-        main = {k: v for k, v in self.modules.items() if k != "garbage"}
+        main = {k: v for k, v in self.modules.items() if k != "garbage" and k not in own}
+        # A trained module can list "veto" prompts for YOLOE (e.g. cars, manholes): its boxes
+        # that land on one of those are dropped. They ride along in the main pass for free.
+        for name in own:
+            veto = self.modules[name][1].get("veto_prompts")
+            if veto:
+                main[name + "_veto"] = (None, {"prompts": veto, "conf": self.modules[name][1].get("veto_conf", 0.3)})
         self.detector = Detector(cfg["model"], main) if main else None
         if "helmet" in self.modules:
-            self.modules["helmet"][0].head_detector = Detector(
+            hcfg = self.modules["helmet"][1]
+            # Rider crops go to a model trained on helmet / no-helmet motorcyclists.
+            self.modules["helmet"][0].head_detector = TrainedDetector(
+                hcfg.get("helmet_model", "models/helmet_yolov8n.pt"), "helmet",
+                hcfg.get("helmet_model_conf", 0.25), 320, cfg["model"].get("device", "auto"))
+            # Second opinion on the head alone (YOLOE), for dark helmets the model calls bare heads.
+            self.modules["helmet"][0].head_check = Detector(
                 {**cfg["model"], "imgsz": 320},
-                {"head": (None, {"prompts": HEAD_PROMPTS, "conf": cfg["modules"]["helmet"].get("head_conf", 0.25)})})
+                {"head": (None, {"prompts": ["helmet", "motorcycle helmet", "hair", "human head", "cap", "face"],
+                                 "conf": 0.2})})
         self.trash_detector = None
         self.last_garbage = []
         self.pass_count = 0
@@ -86,13 +106,18 @@ class Pipeline:
 
     def _process(self, frame, frame_number, t=0.0):
         by_module, inf_ms = self.detector(frame) if self.detector else ({}, 0.0)
+        for det in self.trained:
+            found, ms = det(frame)
+            by_module.update(found)
+            inf_ms += ms
         hires = self.trash_detector is not None and self.pass_count % self.hires_every == 0
         self.pass_count += 1
         if hires:
             trash, ms = self.trash_detector(frame)
             by_module.update(trash)
             inf_ms += ms
-        info = {"frame_number": frame_number, "shape": frame.shape, "frame": frame, "t": t}
+        info = {"frame_number": frame_number, "shape": frame.shape, "frame": frame, "t": t,
+                "veto": {k[:-5]: v for k, v in by_module.items() if k.endswith("_veto")}}
         violations = []
         for name, (mod, _) in self.modules.items():
             if name == "garbage":
