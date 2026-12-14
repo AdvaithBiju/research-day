@@ -134,7 +134,7 @@ CSS = f"""
 
 .stApp {{ background: {BG}; }}
 header[data-testid="stHeader"] {{ background: transparent; }}
-.block-container {{ max-width: 1120px; padding-top: 2.2rem; }}
+.block-container, [data-testid="stMainBlockContainer"] {{ max-width: 100% !important; padding: 2.2rem 2.5rem 1rem; }}
 .stApp p, .stApp label, .stApp li, [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"],
 [data-testid="stFileUploaderDropzoneInstructions"] div, .stApp input {{
     font-family: 'VT323', monospace !important; font-size: 24px; }}
@@ -157,7 +157,7 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .st-key-win_hero .nm-bar {{ margin: 0; }}
 .nm-hero {{ background: {PUR}; overflow: hidden; position: relative; }}
 .nm-sky {{ padding-top: 22px; text-align: center; }}
-.nm-sky img {{ display: block; margin: 0 auto; }}
+.nm-sky img {{ display: block; width: 100%; height: auto; max-height: 120px; object-fit: contain; }}
 .nm-stage {{ position: relative; height: {AUTO_H + 6}px; margin-top: 10px; }}
 .nm-ride {{ position: absolute; left: 50%; top: 0; width: {AUTO_W}px; height: {AUTO_H}px; margin-left: -{AUTO_W // 2 - 20}px;
     animation: nm-ride 7s 0.8s 1 both; }}
@@ -165,8 +165,8 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .nm-auto img {{ display: block; }}
 @keyframes nm-ride {{
   0%     {{ transform: translateX(0); animation-timing-function: cubic-bezier(.5, 0, 1, .6); }}
-  42%    {{ transform: translateX(-1400px); }}
-  42.1%  {{ transform: translateX(1400px); animation-timing-function: cubic-bezier(0, .5, .35, 1); }}
+  42%    {{ transform: translateX(-2600px); }}
+  42.1%  {{ transform: translateX(2600px); animation-timing-function: cubic-bezier(0, .5, .35, 1); }}
   88%    {{ transform: translateX(0); }}
   100%   {{ transform: translateX(0); }}
 }}
