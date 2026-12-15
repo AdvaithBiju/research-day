@@ -105,7 +105,7 @@ def pixels(rows, px, cls="", stretch=False, pal=PAL):
 def city():
     """Daytime city backdrop drawn on a small grid: sky, clouds, two layers of buildings. Data URI."""
     from PIL import Image, ImageDraw
-    w, h = 480, 112
+    w, h = 800, 112
     im = Image.new("RGB", (w, h), "#5cc3f2")
     d = ImageDraw.Draw(im)
     rnd = random.Random(7)
@@ -124,7 +124,7 @@ def city():
         md.rectangle((0, 0, w, base - 3), fill=0)
         im.paste("#d5ecf7", (0, 0), m)              # shaded underside
 
-    for x, y, k in ((22, 34, 1.0), (128, 20, .55), (196, 44, .8), (300, 18, .6), (362, 38, 1.05), (446, 22, .6)):
+    for x, y, k in ((60, 34, .8), (176, 38, 1.0), (262, 24, .55), (352, 40, .8), (470, 24, .6), (548, 38, 1.0), (690, 30, .7)):
         cloud(x, y, k)
 
     def block(x, top, bw, wall, lit, side):
@@ -293,7 +293,7 @@ header[data-testid="stHeader"] {{ background: transparent; }}
     background: linear-gradient(180deg, rgba(10,21,48,.2), rgba(15,29,61,.85)); margin: 18px 0 22px; }}
 .nm-stage {{ position: relative; height: {STAGE_H}px; }}
 .nm-city, .nm-road {{ position: absolute; left: 0; right: 0; image-rendering: pixelated; }}
-.nm-city {{ top: 0; bottom: {ROAD_H}px; background: url("{city()}") center bottom / cover no-repeat; }}
+.nm-city {{ top: 0; bottom: {ROAD_H}px; background: url("{city()}") center bottom / auto 336px repeat-x; }}
 .nm-road {{ bottom: 0; height: {ROAD_H}px; background: url("{road()}") center bottom / auto {ROAD_H}px repeat-x; }}
 .nm-shadow {{ position: absolute; left: 3%; right: 5%; bottom: -5px; height: 18px; background: rgba(15,16,24,.55); }}
 .nm-ride {{ position: absolute; left: 50%; bottom: {AUTO_BOTTOM}px; width: {AUTO_W}px; height: {AUTO_H}px; margin-left: -{AUTO_W // 2}px;
