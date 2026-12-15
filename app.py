@@ -14,6 +14,7 @@ import threading
 import time
 import traceback
 from datetime import datetime
+from html import escape
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.getcwd())
@@ -206,24 +207,24 @@ def html(markup):
 
 
 def list_page():
-    with st.container(key="win_brief"):
-        html(ui.brief())
+    main, side = st.columns([2.5, 1], gap="medium")
+    with main:
+        with st.container(key="card_upload"):
+            html(ui.head("Upload videos or images"))
+            with st.form("upload", clear_on_submit=True):
+                files = st.file_uploader("Select many at once, up to 4 GB each",
+                                         type=UPLOAD_TYPES, accept_multiple_files=True)
+                if st.form_submit_button("UPLOAD AND PROCESS") and files:
+                    for up in files:
+                        add_upload(up)
+                    st.toast(f"Added {len(files)} file(s) to the queue")
+        with st.container(key="card_results"):
+            results_table()
+    with side:
+        with st.container(key="card_about"):
+            html(ui.about())
 
-    with st.container(key="win_upload"):
-        html(ui.bar("UPLOAD VIDEOS OR IMAGES"))
-        with st.form("upload", clear_on_submit=True):
-            files = st.file_uploader("MP4, AVI, MOV, MKV, JPG, PNG - select many at once - up to 4 GB each",
-                                     type=UPLOAD_TYPES, accept_multiple_files=True)
-            if st.form_submit_button("UPLOAD AND PROCESS >") and files:
-                for up in files:
-                    add_upload(up)
-                st.toast(f"Added {len(files)} file(s) to the queue")
-
-    with st.container(key="win_results"):
-        results_table()
-
-    with st.container(key="win_team"):
-        html(ui.team())
+    html(ui.team())
     html(ui.FOOT)
 
 
@@ -234,14 +235,13 @@ WIDTHS = [2.3, 1.5, 1.25, 3, 1.05, 0.55]
 def results_table():
     """Refreshes itself every 3 s so statuses update while videos process."""
     runs = list_runs()
-    html(ui.bar(f"RESULTS ({len(runs)})", "10010"))
     head, dl = st.columns([3, 1.3], vertical_alignment="center")
-    head.markdown(f"{len(runs)} upload{'s' if len(runs) != 1 else ''}")
+    head.html(ui.head(f"Results ({len(runs)})"))
     if not runs:
-        st.markdown("No videos yet. Upload some above.")
+        html('<div class="nm-empty">Your results will appear here.</div>')
         return
     if any(m["status"] == "done" for m in runs):
-        dl.download_button("EXCEL - ALL VIDEOS", excel_for(runs), "road_monitor_all_videos.xlsx",
+        dl.download_button("EXCEL, ALL VIDEOS", excel_for(runs), "road_monitor_all_videos.xlsx",
                            use_container_width=True, key="xl_all")
 
     for col, title in zip(st.columns(WIDTHS), ["VIDEO", "UPLOADED", "STATUS", "RESULT", "", ""]):
@@ -250,8 +250,8 @@ def results_table():
     for m in runs:
         html('<div class="nm-rule"></div>')
         c = st.columns(WIDTHS, vertical_alignment="center")
-        c[0].html(f'<div class="nm-cell">{m["name"]}</div>')
-        c[1].html(f'<div class="nm-cell">{m["uploaded"][5:16].replace("T", " ")}</div>')
+        c[0].html(f'<div class="nm-cell">{escape(m["name"])}</div>')
+        c[1].html(f'<div class="nm-cell m">{m["uploaded"][5:16].replace("T", " ")}</div>')
         c[2].html(f'<span class="nm-st {m["status"]}">{STATUS_TEXT.get(m["status"], m["status"])}</span>')
         c[3].html(f'<div class="nm-cell">{summary(m)}</div>')
         if m["status"] in ("done", "failed"):
@@ -265,7 +265,7 @@ def results_table():
             st.rerun(scope="fragment")
         if confirm == m["id"]:
             q, yes, no = st.columns([4, 1.2, 1.2], vertical_alignment="center")
-            q.html(f'<div class="nm-confirm">Remove this result? ({m["name"]})</div>')
+            q.html(f'<div class="nm-confirm">Remove this result? ({escape(m["name"])})</div>')
             if yes.button("YES, REMOVE", key="del_yes", use_container_width=True):
                 delete_run(m["id"])
                 st.session_state.pop("confirm_delete", None)
@@ -280,9 +280,9 @@ def detail_page(run_id):
         meta = load_meta(run_id)
     except (OSError, ValueError):
         meta = None
-    with st.container(key="win_detail"):
-        html(ui.bar(meta["name"] if meta else "RESULT"))
-        if st.button("< BACK TO ALL RESULTS", key="back"):
+    with st.container(key="card_detail"):
+        html(ui.head(escape(meta["name"]) if meta else "Result"))
+        if st.button("BACK TO ALL RESULTS", key="back"):
             del st.query_params["video"]
             st.rerun()
         if meta is None:
@@ -299,7 +299,7 @@ def detail_page(run_id):
         rows = meta["rows"]
         left, right = st.columns([3, 1.3], vertical_alignment="center")
         left.markdown(summary(meta))
-        right.download_button("EXCEL - THIS VIDEO", excel_for([meta]),
+        right.download_button("EXCEL, THIS VIDEO", excel_for([meta]),
                               os.path.splitext(meta["name"])[0] + "_results.xlsx", use_container_width=True,
                               key="xl_one")
 
@@ -307,7 +307,7 @@ def detail_page(run_id):
             st.success("No issues found.")
         for label in sorted({r["label"] for r in rows}):
             group = [r for r in rows if r["label"] == label]
-            st.subheader(f"{label.upper()} ({len(group)})")
+            st.subheader(f"{label.capitalize()} ({len(group)})")
             cols = st.columns(COLUMNS)
             for i, r in enumerate(group):
                 caption = f"{r['confidence']:.0%} confidence"
@@ -315,8 +315,8 @@ def detail_page(run_id):
                     caption = f"at {r['video_time']} · {caption}"
                 cols[i % COLUMNS].image(r["snapshot_path"], caption=caption, use_container_width=True)
 
-    with st.container(key="win_video"):
-        html(ui.bar("ANNOTATED RESULT"))
+    with st.container(key="card_video"):
+        html(ui.head("Annotated result"))
         if meta["is_video"]:
             st.video(meta["output"])
             with open(meta["output"], "rb") as f:
@@ -334,8 +334,8 @@ st.set_page_config(page_title="Namma Road Monitor", layout="wide")
 os.makedirs(RUNS_DIR, exist_ok=True)
 start_worker()
 html(ui.CSS)
-with st.container(key="win_hero"):
-    html(ui.hero())
+html(ui.topbar())
+html(ui.hero())
 
 if "video" in st.query_params:
     detail_page(st.query_params["video"])
