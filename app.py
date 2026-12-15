@@ -207,22 +207,17 @@ def html(markup):
 
 
 def list_page():
-    main, side = st.columns([2.5, 1], gap="medium")
-    with main:
-        with st.container(key="card_upload"):
-            html(ui.head("Upload videos or images"))
-            with st.form("upload", clear_on_submit=True):
-                files = st.file_uploader("Select many at once, up to 4 GB each",
-                                         type=UPLOAD_TYPES, accept_multiple_files=True)
-                if st.form_submit_button("UPLOAD AND PROCESS") and files:
-                    for up in files:
-                        add_upload(up)
-                    st.toast(f"Added {len(files)} file(s) to the queue")
-        with st.container(key="card_results"):
-            results_table()
-    with side:
-        with st.container(key="card_about"):
-            html(ui.about())
+    with st.container(key="card_upload"):
+        html(ui.head("Upload videos or images"))
+        with st.form("upload", clear_on_submit=True):
+            files = st.file_uploader("Select many at once, up to 4 GB each",
+                                     type=UPLOAD_TYPES, accept_multiple_files=True)
+            if st.form_submit_button("UPLOAD AND PROCESS") and files:
+                for up in files:
+                    add_upload(up)
+                st.toast(f"Added {len(files)} file(s) to the queue")
+    with st.container(key="card_results"):
+        results_table()
 
     html(ui.team())
     html(ui.FOOT)
