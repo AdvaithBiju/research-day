@@ -69,22 +69,6 @@ PUFF = [
     "..ssss..",
 ]
 
-# Placeholder faces. Put real photos at static/faces/advaith.jpg and static/faces/angel.jpg
-# and they are pixelated automatically instead.
-FACE_A = [
-    "....hhhhhhhh....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhCCCCCCCChh..",
-    "..hCCCCCCCCCCh..", "..CCeECCCCeECC..", "..CCCCCCCCCCCC..", "..CCCCCccCCCCC..",
-    "...CCCCCCCCCC...", "...CCCMMMMCCC...", "....CCCCCCCC....", ".....CCCCCC.....",
-    "...uuuCCCCuuu...", ".uuuuuuuuuuuuuu.", "uuuuuuuuuuuuuuuu", "uuuuuuuuuuuuuuuu",
-]
-FACE_B = [
-    "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", ".hhhhhhhhhhhhhh.", ".hhhCCCCCCCChhh.",
-    ".hhCCCCCCCCCChh.", ".hhCeECCCCeECCh.", ".hhCCCCCCCCCChh.", ".hhCCCCccCCCChh.",
-    ".hhhCCCCCCCChhh.", ".hhhCCRRRRCChhh.", ".hhhhCCCCCChhhh.", ".hhhhhCCCChhhhh.",
-    "..hPPPCCCCPPPh..", ".PPPPPPPPPPPPPP.", "PPPPPPPPPPPPPPPP", "PPPPPPPPPPPPPPPP",
-]
-
-
 def pixels(rows, px, cls="", stretch=False, pal=PAL):
     w = max(len(r) for r in rows)
     out = [f'<svg class="{cls}" xmlns="http://www.w3.org/2000/svg" width="{w*px}" height="{len(rows)*px}" '
@@ -218,27 +202,11 @@ def road():
     return data_uri(im)
 
 
-def pixel_photo(path, size=24, px=6):
-    """A real photo shrunk to size x size blocks and shown with hard pixel edges."""
-    from PIL import Image
-    with Image.open(path) as im:
-        im = im.convert("RGB")
-        s = min(im.size)
-        im = im.crop(((im.width - s) // 2, (im.height - s) // 2, (im.width + s) // 2, (im.height + s) // 2))
-        im = im.resize((size, size), Image.BILINEAR).quantize(24).convert("RGB")
-        im = im.resize((size * px, size * px), Image.NEAREST)
-        buf = io.BytesIO()
-        im.save(buf, "PNG")
-    b64 = base64.b64encode(buf.getvalue()).decode()
-    return f'<img class="nm-face" src="data:image/png;base64,{b64}" width="{size*px}" height="{size*px}">'
-
-
-def face(name, fallback):
-    for ext in ("jpg", "jpeg", "png"):
-        p = os.path.join("static", "faces", f"{name}.{ext}")
-        if os.path.exists(p):
-            return pixel_photo(p, 24, 4)
-    return pixels(fallback, 8, "nm-face")
+def face(name):
+    """Pixel portrait (56x56 PNG) shown at double size."""
+    with open(os.path.join("static", "faces", f"{name}.png"), "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    return f'<img class="nm-face" src="data:image/png;base64,{b64}" alt="">'
 
 
 # ---------- look: clean navy + gold, tartan grid background, pixel art only in the hero ----------
@@ -358,7 +326,7 @@ header[data-testid="stHeader"] {{ background: transparent; }}
     border-radius: 16px; padding: 18px 22px; position: relative; }}
 .nm-card .num {{ position: absolute; top: 12px; right: 14px; width: 22px; height: 22px; border-radius: 50%;
     border: 1px solid {LINE}; color: {MUTED}; font-family: {SANS}; font-size: 11px; display: flex; align-items: center; justify-content: center; }}
-.nm-face {{ width: 84px; height: 84px; border-radius: 10px; border: 1px solid {GOLD}; image-rendering: pixelated; flex: none; background: #16264d; }}
+.nm-face {{ width: 112px; height: 112px; border-radius: 10px; border: 1px solid {GOLD}; image-rendering: pixelated; flex: none; background: #16264d; }}
 .nm-name {{ font-family: {SANS}; font-weight: 700; font-size: 26px; color: {TEXT}; line-height: 1.1; }}
 .nm-meta {{ font-family: {SANS}; font-size: 15px; color: {MUTED}; margin-top: 4px; }}
 .nm-foot {{ display: flex; justify-content: space-between; align-items: center; border-top: 1px solid {LINE};
@@ -399,8 +367,8 @@ def team():
         return (f'<div class="nm-card"><div class="num">{n}</div>{photo}<div>'
                 f'<div class="nm-name">{name}</div><div class="nm-meta">Christ University · {cls}</div></div></div>')
     return ('<div class="nm-team-h">Made by</div><div class="nm-team">'
-            + card(1, "Advaith Biju", "4 BCA B", face("advaith", FACE_A))
-            + card(2, "Angel Mary Soni", "4 BCA A", face("angel", FACE_B))
+            + card(1, "Advaith Biju", "4 BCA B", face("advaith"))
+            + card(2, "Angel Mary Sony", "4 BCA A", face("angel"))
             + "</div>")
 
 
