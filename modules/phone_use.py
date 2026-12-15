@@ -13,11 +13,24 @@ import numpy as np
 from phone_monitor.phone_use import (W_CLIP, W_COLOUR, ScreenClassifier, iou,
                                      map_colour_score, pick_phone)
 
-PROMPTS = ["cell phone", "smartphone screen"]
+PHONE_LABELS = {"cell phone", "smartphone screen"}
+MIRROR_LABELS = {"rear-view mirror", "side mirror"}
+PROMPTS = ["cell phone", "smartphone screen", "person", "rear-view mirror", "side mirror"]
 CONF = 0.1
 
 OK_COLOR = (60, 200, 60)        # green: navigation, allowed
 BAD_COLOR = (40, 40, 230)       # red: other app, violation
+
+
+def held_by_rider(box, persons):
+    """True if the phone's centre is on, or within arm's reach of, a person clearly bigger than it."""
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    for p in persons:
+        x1, y1, x2, y2 = p["box"]
+        mx = 0.15 * (x2 - x1)
+        if y2 - y1 >= 2 * (box[3] - box[1]) and x1 - mx <= cx <= x2 + mx and y1 <= cy <= y2:
+            return True
+    return False
 
 
 class Module:
@@ -25,6 +38,7 @@ class Module:
 
     def __init__(self, cfg):
         self.conf = cfg.get("conf", CONF)
+        self.person_conf = cfg.get("person_conf", 0.3)
         self.vote_len = cfg.get("vote_len", 7)
         self.min_votes = cfg.get("min_votes", 3)   # checks needed before any verdict
         self.hold = cfg.get("hold_frames", 10)     # processed frames a phone stays after a miss
@@ -38,7 +52,13 @@ class Module:
 
     def process(self, detections, frame_info):
         frame = frame_info["frame"]
-        dets = [d for d in detections if d["conf"] >= self.conf]
+        # On a dashcam the scooter's own mirror looks like a phone: it has no rider behind it,
+        # and the mirror prompts usually claim it.
+        persons = [d for d in detections if d["label"] == "person" and d["conf"] >= self.person_conf]
+        mirrors = [d for d in detections if d["label"] in MIRROR_LABELS]
+        dets = [d for d in detections if d["label"] in PHONE_LABELS and d["conf"] >= self.conf
+                and held_by_rider(d["box"], persons)
+                and not any(m["conf"] >= d["conf"] and iou(m["box"], d["box"]) > 0.4 for m in mirrors)]
         ph = pick_phone(frame, dets, self.box)
         if ph is not None and (self.box is None or iou(ph["box"], self.box) > 0.1 or self.age > self.hold):
             nb = np.array(ph["box"])

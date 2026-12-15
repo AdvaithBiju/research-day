@@ -73,8 +73,10 @@ modules:
     enabled: true
     # Rider's phone: Google Maps = navigation (allowed, green box, not logged).
     # Any other app (YouTube Shorts, feeds, games) = distracted rider (red box, logged).
-    prompts: ["cell phone", "smartphone screen"]
+    # A phone only counts with a rider at it; mirror prompts stop the dashcam scooter's own mirror.
+    prompts: ["cell phone", "smartphone screen", "person", "rear-view mirror", "side mirror"]
     conf: 0.1
+    person_conf: 0.3
     vote_len: 7         # recent screen checks averaged into one verdict
     min_votes: 3        # checks needed before a verdict is shown
     hold_frames: 10     # processed frames the phone box survives a missed detection
