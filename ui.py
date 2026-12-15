@@ -313,13 +313,11 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .nm-puff.p3 {{ animation-delay: 1.1s; }}
 @keyframes nm-puff {{ 0% {{ transform: translate(0,0) scale(.6); opacity: .9; }} 100% {{ transform: translate(60px,-80px) scale(1.5); opacity: 0; }} }}
 .nm-namma {{ position: absolute; left: 0; right: 0; top: {STAGE_H - AUTO_BOTTOM - AUTO_H + 10 * AUTO_PX}px; text-align: center; z-index: 3;
-    font-family: {SANS}; font-weight: 700; font-size: 104px; line-height: 1; letter-spacing: 2px; color: {TEXT};
+    font-family: {SANS}; font-weight: 700; font-size: clamp(34px, 6vw, 112px); white-space: nowrap; line-height: 1; letter-spacing: 2px; color: {TEXT};
     text-shadow: 4px 0 {NAVY}, -4px 0 {NAVY}, 0 4px {NAVY}, 0 -4px {NAVY}, 3px 3px {NAVY}, -3px -3px {NAVY},
                  3px -3px {NAVY}, -3px 3px {NAVY}, 0 9px 0 {NAVY}; }}
-.nm-title {{ text-align: center; font-family: {SANS}; font-weight: 700; font-size: 46px; line-height: 1.1; color: {TEXT};
-    padding: 22px 0 4px; }}
-.nm-title b {{ color: {GOLD}; }}
-.nm-sub {{ text-align: center; font-family: {SANS}; font-size: 17px; color: {MUTED}; padding-bottom: 24px; }}
+.nm-namma b {{ color: #f7c41a; font-weight: 700; }}
+.nm-sub {{ text-align: center; font-family: {SANS}; font-size: 17px; color: {MUTED}; padding: 18px 0; }}
 @media (prefers-reduced-motion: reduce) {{ .nm-ride, .nm-auto, .nm-puff {{ animation: none; }} }}
 
 /* upload */
@@ -390,8 +388,7 @@ def hero():
         + '<div class="nm-ride"><div class="nm-shadow"></div>'
         + f'<div class="nm-auto">{pixels(AUTO, AUTO_PX, pal=AUTO_PAL)}</div>'
         + "".join(f'<div class="nm-puff p{i}">{puff}</div>' for i in (1, 2, 3))
-        + '</div><div class="nm-namma">NAMMA</div></div>'
-        + '<div class="nm-title">Road <b>Monitor.</b></div>'
+        + '</div><div class="nm-namma">NAMMA <b>ROAD MONITOR</b></div></div>'
         + '<div class="nm-sub">Bangalore road monitoring and detection</div>'
         + "</div>"
     )
