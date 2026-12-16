@@ -32,6 +32,9 @@ When a wrong detection is reported, it goes in the **Mistakes log** at the botto
 | Skip riders shorter than 90 px | Too small to judge either way | `helmet.min_rider_px: 90` |
 | Before flagging, ask YOLOE about the head alone; `helmet` ≥ 45% overrules | The helmet model called black / dark-visor helmets bare heads. On 34 flags checked by eye, YOLOE gave those 0.50–0.82, real bare heads ≤ 0.40 | `helmet.head_helmet_conf: 0.45` |
 | The bike must have moved (0.3 of its height) before the rider is judged | People sitting on stools or standing next to parked bikes were flagged (encroachment_01_dhaka) | `helmet.min_move: 0.3` |
+| A helmeted rider whose helmet close-ups look like a half helmet (CLIP ViT-B/16, averaged over up to 15 views, at least 5) is flagged "half helmet" (`modules/half_helmet.py`) | Half helmets leave the ears and jaw open. Tuned on one video (two half helmets, one open-visor full helmet), so it is a demo, not a measured result | `helmet.half_score: 0.9`, `half_keep: 0.5`, `half_votes: 5` |
+| Riders already known are followed when the frame edge cuts them off | Riders passing close to the camera lost their box | - |
+| A single "no helmet" call is ignored once a helmet was clearly seen on that rider 3 times | A full helmet with the visor up was called bare-headed on one frame | - |
 
 ### Garbage (`modules/garbage.py`)
 | Rule | Why | Setting |

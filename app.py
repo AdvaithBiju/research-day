@@ -152,6 +152,11 @@ def start_worker():
 
 # ---------- Excel ----------
 
+def confidence_text(d):
+    """Boxes a person added have no model score."""
+    return "marked by hand" if d.get("marked_by") == "hand" else f"{d['confidence']:.0%} confidence"
+
+
 def excel_bytes(runs):
     wb = Workbook()
     ws = wb.active
@@ -168,7 +173,7 @@ def excel_bytes(runs):
             ws.cell(r, 1, meta["name"])
             ws.cell(r, 2, d["label"])
             ws.cell(r, 3, d.get("video_time", ""))
-            ws.cell(r, 4, f"{d['confidence']:.0%}")
+            ws.cell(r, 4, confidence_text(d).replace(" confidence", ""))
             if os.path.exists(d["snapshot_path"]):
                 with Image.open(d["snapshot_path"]) as im:
                     im = im.convert("RGB")
@@ -305,7 +310,7 @@ def detail_page(run_id):
             st.subheader(f"{label.capitalize()} ({len(group)})")
             cols = st.columns(COLUMNS)
             for i, r in enumerate(group):
-                caption = f"{r['confidence']:.0%} confidence"
+                caption = f"{confidence_text(r)}"
                 if r.get("video_time"):
                     caption = f"at {r['video_time']} · {caption}"
                 cols[i % COLUMNS].image(r["snapshot_path"], caption=caption, use_container_width=True)

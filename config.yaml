@@ -47,6 +47,11 @@ modules:
     helmet_model: models/helmet_yolov8n.pt
     no_helmet_conf: 0.45  # how sure "Without Helmet" must be
     min_rider_px: 90      # riders shorter than this (pixels) are too small to judge
+    # Half helmets (top of the head only) are not allowed. Tuned on ONE video, so treat as a demo.
+    half_helmet: true
+    half_score: 0.9       # average close-up score that counts as a half helmet
+    half_keep: 0.5        # a flagged rider stays flagged above this
+    half_votes: 5         # helmet views needed before a verdict
 
   encroachment:
     enabled: false

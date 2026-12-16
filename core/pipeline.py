@@ -85,6 +85,10 @@ class Pipeline:
                 {**cfg["model"], "imgsz": 320},
                 {"head": (None, {"prompts": ["helmet", "motorcycle helmet", "hair", "human head", "cap", "face"],
                                  "conf": 0.2})})
+            if hcfg.get("half_helmet", True):
+                from modules.half_helmet import HelmetType
+                self.modules["helmet"][0].helmet_type = HelmetType(
+                    "cuda" if self.modules["helmet"][0].head_check.device.startswith("cuda") else "cpu")
         self.trash_detector = None
         self.last_garbage = []
         self.pass_count = 0
